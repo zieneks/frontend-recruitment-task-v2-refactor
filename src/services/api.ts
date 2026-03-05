@@ -36,11 +36,11 @@ export async function calculatePrice(
   await randomDelay(100, 600);
 
   const breakdown = calculatePriceBreakdown(config, product);
-
+const timestamp = Date.now();
   return {
     breakdown,
     formattedTotal: formatCurrency(breakdown.total, product.currency),
-    timestamp: requestId,
+    timestamp,
   };
 }
 
@@ -222,7 +222,15 @@ export function encodeConfigurationToUrl(config: Configuration): string {
     q: config.quantity,
   });
 
-  return btoa(data);
+  try {
+    // ✅ Proper UTF-8 to base64 conversion
+    return btoa(unescape(encodeURIComponent(data)));
+  } catch (e) {
+    console.error('Failed to encode configuration:', e);
+    // Fallback: remove non-ASCII characters
+    const sanitized = data.replace(/[^\x00-\x7F]/g, '');
+    return btoa(sanitized);
+  }
 }
 
 /**
@@ -230,7 +238,9 @@ export function encodeConfigurationToUrl(config: Configuration): string {
  */
 export function decodeConfigurationFromUrl(encoded: string): Partial<Configuration> | null {
   try {
-    const data = JSON.parse(atob(encoded));
+    // ✅ Proper base64 to UTF-8 conversion
+    const decoded = decodeURIComponent(escape(atob(encoded)));
+    const data = JSON.parse(decoded);
     return {
       selections: data.s || {},
       addOns: data.a || [],
