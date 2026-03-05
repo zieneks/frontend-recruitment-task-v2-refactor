@@ -208,6 +208,9 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
 
     window.addEventListener("resize", handleResize);
     handleResize();
+    return () => {
+    window.removeEventListener("resize", handleResize);
+  };
   }, []);
 
   useEffect(() => {
@@ -291,31 +294,25 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
   // -------------------------------------------------------------------------
 
   const handleOptionChange = useCallback(
-    (optionId: string, value: string | number | boolean) => {
-      setSelections((prev) => ({
-        ...prev,
-        [optionId]: value,
-      }));
+  (optionId: string, value: string | number | boolean) => {
+    setSelections((prev) => ({
+      ...prev,
+      [optionId]: value,
+    }));
 
-      const option = product.options.find((o) => o.id === optionId);
-      if (option) {
-        const dependentAddOns = product.addOns.filter(
-          (a) => a.dependsOn?.optionId === optionId,
-        );
+    const dependentAddOns = product.addOns.filter(
+      (a) => a.dependsOn?.optionId === optionId,
+    );
 
-        for (const addOn of dependentAddOns) {
-          if (addOn.dependsOn && value !== addOn.dependsOn.requiredValue) {
-            const index = selectedAddOns.indexOf(addOn.id);
-            if (index > -1) {
-              selectedAddOns.splice(index, 1);
-              setSelectedAddOns(selectedAddOns);
-            }
-          }
-        }
+    for (const addOn of dependentAddOns) {
+      if (addOn.dependsOn && value !== addOn.dependsOn.requiredValue) {
+        
+        setSelectedAddOns(prev => prev.filter(id => id !== addOn.id));
       }
-    },
-    [product.options, product.addOns, selectedAddOns],
-  );
+    }
+  },
+  [product.addOns],  // ✅ Usunięto selectedAddOns i product.options
+);
 
   const handleAddOnToggle = useCallback(
     (addOnId: string) => {
@@ -495,7 +492,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
         >
           {option.choices?.map((choice, index) => (
             <div
-              key={index}
+              key={choice.id}
               className={`color-swatch ${currentValue === choice.value ? "selected" : ""}`}
               style={{ backgroundColor: choice.colorHex }}
               onClick={() =>
@@ -615,7 +612,7 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
 
     return (
       <div
-        key={addOn.name}
+        key={addOn.id}
         className={`addon-item ${isSelected ? "selected" : ""} ${!isAvailable ? "disabled" : ""}`}
         onClick={() => !readOnly && isAvailable && handleAddOnToggle(addOn.id)}
       >
@@ -655,10 +652,10 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
           <span>{formatPrice(price.basePrice, product.currency)}</span>
         </div>
 
-        {price.optionModifiers.map((mod, i) => {
+        {price.optionModifiers.map((mod) => {
           const option = product.options.find((o) => o.id === mod.optionId);
           return (
-            <div className="price-line" key={i}>
+            <div className="price-line" key={mod.optionId}>
               <span>{option?.name || mod.optionId}</span>
               <span>
                 {mod.amount >= 0 ? "+" : ""}
@@ -668,10 +665,10 @@ export const ProductConfigurator: React.FC<ProductConfiguratorProps> = ({
           );
         })}
 
-        {price.addOnCosts.map((cost, i) => {
+        {price.addOnCosts.map((cost) => {
           const addOn = product.addOns.find((a) => a.id === cost.addOnId);
           return (
-            <div className="price-line" key={i}>
+            <div className="price-line" key={cost.addOnId}>
               <span>{addOn?.name || cost.addOnId}</span>
               <span>+{formatPrice(cost.amount, product.currency)}</span>
             </div>
